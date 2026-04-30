@@ -1,0 +1,1 @@
+"""InsightVoice application package."""

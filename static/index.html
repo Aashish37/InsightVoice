@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>InsightVoice</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172126;
+        --muted: #5d6a72;
+        --line: #d7dee2;
+        --paper: #f8faf9;
+        --panel: #ffffff;
+        --accent: #1e7f6d;
+        --accent-dark: #155f52;
+        --warn: #9b4d19;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--paper);
+        color: var(--ink);
+      }
+
+      header {
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+
+      .wrap {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+      }
+
+      header .wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 68px;
+        gap: 16px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+        letter-spacing: 0;
+      }
+
+      main {
+        padding: 28px 0 40px;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(280px, 380px) 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 18px;
+      }
+
+      h2 {
+        margin: 0 0 14px;
+        font-size: 1rem;
+      }
+
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin-bottom: 8px;
+      }
+
+      input,
+      textarea,
+      button {
+        font: inherit;
+      }
+
+      input[type="file"],
+      input[type="text"],
+      textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+        padding: 10px;
+      }
+
+      textarea {
+        min-height: 180px;
+        resize: vertical;
+      }
+
+      .field {
+        margin-bottom: 16px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: white;
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: #e7efec;
+        color: var(--accent-dark);
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      .status {
+        min-height: 24px;
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .result-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        margin: 0;
+        line-height: 1.5;
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 9px;
+        background: #fbfcfc;
+        font-size: 0.9rem;
+      }
+
+      .warning {
+        color: var(--warn);
+      }
+
+      @media (max-width: 860px) {
+        .workspace,
+        .result-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>InsightVoice</h1>
+        <span id="health">Checking API...</span>
+      </div>
+    </header>
+    <main class="wrap workspace">
+      <section class="panel">
+        <h2>Audio Input</h2>
+        <form id="upload-form">
+          <div class="field">
+            <label for="audio-file">Recording or transcript</label>
+            <input id="audio-file" name="file" type="file" accept="audio/*,.txt,.md,.vtt,.srt" />
+          </div>
+          <div class="field">
+            <label for="language">Language hint</label>
+            <input id="language" name="language" type="text" placeholder="auto, en, hi, es, fr..." />
+          </div>
+          <div class="actions">
+            <button type="submit">Upload</button>
+            <button class="secondary" type="button" id="record">Record</button>
+            <button class="secondary" type="button" id="stop" disabled>Stop</button>
+          </div>
+        </form>
+        <p class="status" id="status"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Conversation Intelligence</h2>
+        <div class="result-grid">
+          <section>
+            <h2>Transcript</h2>
+            <pre id="transcript">No transcript yet.</pre>
+          </section>
+          <section>
+            <h2>Summary</h2>
+            <pre id="summary">No summary yet.</pre>
+          </section>
+        </div>
+        <section style="margin-top: 16px">
+          <h2>Keywords</h2>
+          <div id="keywords" class="chips"></div>
+        </section>
+        <section style="margin-top: 16px">
+          <h2>Details</h2>
+          <pre id="details"></pre>
+        </section>
+      </section>
+    </main>
+
+    <script>
+      const form = document.querySelector("#upload-form");
+      const statusEl = document.querySelector("#status");
+      const healthEl = document.querySelector("#health");
+      const transcriptEl = document.querySelector("#transcript");
+      const summaryEl = document.querySelector("#summary");
+      const keywordsEl = document.querySelector("#keywords");
+      const detailsEl = document.querySelector("#details");
+      const recordBtn = document.querySelector("#record");
+      const stopBtn = document.querySelector("#stop");
+      let recorder;
+      let chunks = [];
+
+      fetch("/health")
+        .then((response) => response.json())
+        .then(() => {
+          healthEl.textContent = "API online";
+        })
+        .catch(() => {
+          healthEl.textContent = "API unavailable";
+        });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const file = document.querySelector("#audio-file").files[0];
+        if (!file) {
+          statusEl.textContent = "Choose an audio file or transcript first.";
+          return;
+        }
+        await upload(file);
+      });
+
+      recordBtn.addEventListener("click", async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = (event) => chunks.push(event.data);
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((track) => track.stop());
+          const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+          await upload(blob, "recording.webm");
+        };
+        recorder.start();
+        recordBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusEl.textContent = "Recording...";
+      });
+
+      stopBtn.addEventListener("click", () => {
+        recorder.stop();
+        recordBtn.disabled = false;
+        stopBtn.disabled = true;
+      });
+
+      async function upload(file, filename) {
+        const data = new FormData();
+        data.append("file", file, filename || file.name);
+        data.append("language", document.querySelector("#language").value.trim());
+        statusEl.textContent = "Processing audio...";
+        const response = await fetch("/api/transcribe", { method: "POST", body: data });
+        const payload = await response.json();
+        if (!response.ok) {
+          statusEl.textContent = payload.detail || "Transcription failed.";
+          return;
+        }
+        render(payload);
+      }
+
+      function render(payload) {
+        transcriptEl.textContent = payload.text || "No speech found.";
+        summaryEl.textContent = payload.insights.summary || "No summary available.";
+        keywordsEl.innerHTML = "";
+        payload.insights.keywords.forEach((keyword) => {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.textContent = keyword.text;
+          keywordsEl.appendChild(chip);
+        });
+        const warnings = payload.warnings?.length ? `\nWarnings: ${payload.warnings.join("; ")}` : "";
+        detailsEl.textContent = `Engine: ${payload.engine}\nFallback: ${payload.fallback_used}\nLanguages: ${(payload.insights.languages || []).join(", ") || "unknown"}${warnings}`;
+        statusEl.textContent = "Done.";
+        if (payload.fallback_used || payload.warnings?.length) {
+          statusEl.className = "status warning";
+        } else {
+          statusEl.className = "status";
+        }
+      }
+    </script>
+  </body>
+</html>
